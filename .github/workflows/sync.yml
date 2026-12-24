@@ -18,8 +18,9 @@ on:
         type: boolean
         default: false
 
+# Git writes use the Eukia App token; GITHUB_TOKEN only needs read access.
 permissions:
-  contents: write
+  contents: read
 
 env:
   COPYBARA_VERSION: "20251215"
@@ -37,11 +38,13 @@ jobs:
           private-key: ${{ secrets.EUKIA_APP_PRIVATE_KEY }}
           owner: albertocavalcante
           repositories: starlark-java
+          permission-contents: write
 
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
+          persist-credentials: false
           token: ${{ steps.eukia.outputs.token }}
 
       - name: Set up Java
@@ -68,7 +71,9 @@ jobs:
           git config --global user.name "Eukia[bot]"
           git config --global user.email "eukia[bot]@users.noreply.github.com"
           git config --global credential.helper store
-          echo "https://x-access-token:${{ steps.eukia.outputs.token }}@github.com" > ~/.git-credentials
+          echo "https://x-access-token:${STEPS_EUKIA_OUTPUTS_TOKEN}@github.com" > ~/.git-credentials
+        env:
+          STEPS_EUKIA_OUTPUTS_TOKEN: ${{ steps.eukia.outputs.token }}
 
       - name: Run Copybara (Validate)
         if: ${{ inputs.dry_run == true }}
@@ -102,8 +107,10 @@ jobs:
           java -jar /tmp/copybara_deploy.jar migrate \
             .copybara/copy.bara.sky \
             sync-starlark-java \
-            ${{ steps.flags.outputs.flags }} \
+            ${STEPS_FLAGS_OUTPUTS_FLAGS} \
           && exit 0 || { rc=$?; [[ $rc -eq 4 ]] && echo "No changes to sync" && exit 0 || exit $rc; }
+        env:
+          STEPS_FLAGS_OUTPUTS_FLAGS: ${{ steps.flags.outputs.flags }}
 
   validate:
     name: Validate Build
@@ -118,6 +125,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           ref: main
+          persist-credentials: false
 
       - name: Set up Java
         uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
